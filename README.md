@@ -110,7 +110,8 @@ Claude Code (terminal or Mason) ─ mcp_server.py (stdio MCP proxy: get_journey_
 ## Demo mode
 
 `--demo` (locally) or `BRICK_CITY_DEMO="1"` (in the app) makes the demo available **next to** the real game.
-Switch with 🎭 in the top bar or in ⚙️ Settings. Each player keeps a separate demo save (`save/demo.json` locally,
+First-time visitors start in the demo (**Demo mode On**); switch with the toggle in the top bar or in ⚙️ Settings,
+and the browser remembers the choice. Each player keeps a separate demo save (`save/demo.json` locally,
 the volume's `demo/` folder in the app), so the real game is never touched. The demo uses canned CLI fixtures, so
 no workspace is needed. While you're in it, a **DEMO** ribbon and dev controls appear:
 

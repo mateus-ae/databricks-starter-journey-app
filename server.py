@@ -41,6 +41,7 @@ WEB = os.path.join(HERE, "web")
 SAVE_DIR = os.path.join(HERE, "save")
 LOCAL_PLAYER = "local"
 MODE_COOKIE = "brick_city_mode"  # "demo" or "live"; set by the demo toggle in the browser
+DEFAULT_MODE_WITH_DEMO = "demo"  # when the demo is enabled, first-time visitors start in it
 
 
 class Server(ThreadingHTTPServer):
@@ -198,8 +199,9 @@ def make_handler(cfg, players, agent_token):
 
         def _mode(self, pid):
             """Which of the player's games this request is for. The browser sends a cookie (set by the
-            demo toggle; it also reaches the live-events stream). The local MCP bridge sends a header;
-            if neither is present, use the mode the player last used in the browser."""
+            demo toggle; it also reaches the live-events stream). The local MCP bridge sends a header,
+            or follows the mode the player last used in the browser. With the demo enabled, a browser
+            that hasn't chosen yet starts in the demo (Demo mode On)."""
             if not cfg.demo_enabled:
                 return "live"
             explicit = self.headers.get("X-Brick-Mode")
@@ -210,11 +212,12 @@ def make_handler(cfg, players, agent_token):
                     players.last_mode[pid] = "demo" if explicit == "demo" else "live"
             if explicit:
                 return "demo" if explicit == "demo" else "live"
-            # Only the MCP bridge (it always sends X-Brick-Agent) follows the browser's last mode.
-            # A browser with no saved choice gets the real game.
+            # The MCP bridge (it always sends X-Brick-Agent) follows the browser's last mode.
             if self.headers.get("X-Brick-Agent"):
-                return players.last_mode.get(pid, "live")
-            return "live"
+                return players.last_mode.get(pid, DEFAULT_MODE_WITH_DEMO)
+            # A browser with no saved choice yet starts in the demo. (Not recorded as "last mode":
+            # cookie-less requests, like the MCP bridge's is-the-server-up probe, mustn't reset it.)
+            return DEFAULT_MODE_WITH_DEMO
 
         def _player(self):
             """The signed-in player's game for this request, or None (after sending 401) if unknown."""
