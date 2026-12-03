@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brick City: Restore the Lakehouse</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧱</text></svg>">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <div id="demo-ribbon" hidden>DEMO</div>
+
+  <header id="topbar">
+    <div class="brand">🧱 <b>Brick City</b> <span class="sub">Restore the Lakehouse</span></div>
+    <div class="rank">
+      <div class="rank-name" id="rank-name">Apprentice Bricklayer</div>
+      <div class="xpbar"><div id="xp-fill"></div></div>
+      <div class="xp-label" id="xp-label">0 XP</div>
+    </div>
+    <div class="relic-slots" id="relic-slots" title="Brick Relics"></div>
+    <nav>
+      <button id="btn-vault" title="Relics, achievements, blueprints">🏛️ Vault</button>
+      <button id="btn-settings" title="Workspace profile">⚙️</button>
+      <button id="btn-chat" class="primary" title="Talk to Mason">🧔 Mason</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="map-wrap"><svg id="map" viewBox="0 0 1000 700" aria-label="Brick City map"></svg></section>
+    <aside id="district-panel" hidden></aside>
+  </main>
+
+  <aside id="chat" hidden>
+    <div class="chat-head">
+      <div class="avatar">🧔</div>
+      <div><b>Mason</b><div class="muted small" id="chat-status">Master Builder</div></div>
+      <div class="spacer"></div>
+      <button class="icon" id="chat-terminal" title="Continue this conversation in your terminal">⌨️</button>
+      <button class="icon" id="chat-reset" title="Start a new conversation">↺</button>
+      <button class="icon" id="chat-close">✕</button>
+    </div>
+    <div id="chat-log"></div>
+    <form id="chat-form">
+      <input id="chat-input" placeholder="Ask Mason for help, or to verify a quest…" autocomplete="off">
+      <button class="primary">Send</button>
+    </form>
+  </aside>
+
+  <div id="modal" class="overlay" hidden><div class="modal-card" id="modal-card"></div></div>
+  <div id="toasts"></div>
+  <div id="dev-panel" hidden></div>
+
+  <script src="app.js?v=2"></script>
+</body>
+</html>

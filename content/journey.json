@@ -1,0 +1,689 @@
+{
+  "title": "Brick City",
+  "subtitle": "Restore the Lakehouse",
+  "mentor": "Mason",
+  "docs_root_official": "https://docs.databricks.com/aws/en/getting-started/starter-journey/",
+  "docs_root_legacy": "https://databricks-solutions.github.io/starter-journey/docs/",
+  "prologue": [
+    "Brick City was built around the Lakehouse, the great engine under the central plaza. It powered every street lamp, every market ledger, and every guild's forecast.",
+    "One night the Lakehouse went dark. Its seven Brick Relics were scattered across the districts, and the city has been running on candles and spreadsheets ever since.",
+    "The council named you City Architect. I'm Mason, Master Builder. I'll walk the streets with you. Recover each relic by actually building what that district needs, and we'll light this city up again."
+  ],
+  "epilogue": [
+    "Seven relics, seven districts, one Lakehouse.",
+    "The Core hums. Lamps flicker on from the Bedrock Quarter to the Clockwork Tower. The Baker's Guild already wants a new dashboard.",
+    "You didn't just read about a platform, Architect. You built one. Brick City is yours."
+  ],
+  "ranks": [
+    {"name": "Apprentice Bricklayer", "xp": 0},
+    {"name": "Journeyman Mason", "xp": 400},
+    {"name": "Builder", "xp": 1200},
+    {"name": "Master Builder", "xp": 2400},
+    {"name": "City Architect", "xp": 3600},
+    {"name": "Lakehouse Architect", "xp": null, "finale": true}
+  ],
+  "achievements": [
+    {"id": "first_brick", "name": "First Brick", "desc": "Complete your first quest.", "icon": "🧱"},
+    {"id": "no_spof", "name": "No Single Point of Failure", "desc": "Metastore admin is a group, not a person.", "icon": "🛡️"},
+    {"id": "guild_master", "name": "Guild Master", "desc": "Have 3 or more persona groups in your workspace.", "icon": "👥"},
+    {"id": "iac", "name": "Infrastructure as Code", "desc": "Mason confirmed you deployed a workspace with Terraform.", "icon": "📜", "secret": true},
+    {"id": "two_roads_aqueducts", "name": "Two Roads: Aqueducts", "desc": "Complete both data-access paths.", "icon": "🔀"},
+    {"id": "two_roads_vault", "name": "Two Roads: Vault", "desc": "Study both governance patterns.", "icon": "🔀"},
+    {"id": "night_shift", "name": "Night Shift", "desc": "A scheduled job keeps the city running while you sleep.", "icon": "🌙"},
+    {"id": "oracle_speaks", "name": "The Oracle Speaks", "desc": "A Genie agent is ready for business users.", "icon": "🔮"},
+    {"id": "first_try", "name": "First Try", "desc": "Validate 5 quests in a row with no hints and no failures.", "icon": "🎯"},
+    {"id": "scholar", "name": "Scholar", "desc": "Score 5 perfect quizzes.", "icon": "📚"},
+    {"id": "mentor_bond", "name": "Mentor's Apprentice", "desc": "Ask Mason 10 questions.", "icon": "🤝"},
+    {"id": "honest_builder", "name": "Honest Builder", "desc": "Upgrade a self-attested quest to verified.", "icon": "✨", "secret": true},
+    {"id": "self_starter", "name": "Self-Starter", "desc": "Finish a whole district without a single hint.", "icon": "🚀", "secret": true},
+    {"id": "polished_lakehouse", "name": "Polished Lakehouse", "desc": "All 7 relics polished (fully verified).", "icon": "💎"},
+    {"id": "lakehouse_ignited", "name": "Lakehouse Ignited", "desc": "Restore power to Brick City.", "icon": "⚡"}
+  ],
+  "districts": [
+    {
+      "id": "d1",
+      "name": "Bedrock Quarter",
+      "section": "1. Foundations",
+      "color": "#c8793a",
+      "relic": {"name": "Cornerstone Brick", "icon": "🧱", "desc": "Everything else rests on this: account, workspace, catalog."},
+      "intro": [
+        "Every building in Brick City stands on bedrock. Ours has three layers: the Account Console, the Workspace, and Unity Catalog.",
+        "Get these wrong and you're rebuilding foundations under a finished tower. So let's learn the blueprint first."
+      ],
+      "outro": "The Cornerstone Brick is warm in your hands. The foundations are understood. Now we build on them.",
+      "quests": [
+        {
+          "id": "d1-cheatsheet",
+          "title": "Study the City Blueprint",
+          "xp": 50,
+          "intro": ["Every architect starts with the master plan. Databricks publishes a cheatsheet. Read it before you touch any infrastructure."],
+          "objectives": ["Open the Starter Journey Foundations page", "Read the Databricks Cheatsheet 2026 linked there", "Answer Mason's questions"],
+          "docs": [
+            {"label": "Foundations (Starter Journey)", "url": "https://databricks-solutions.github.io/starter-journey/docs/01-introduction/foundations/"},
+            {"label": "Starter Journey (official docs)", "url": "https://docs.databricks.com/aws/en/getting-started/starter-journey/"}
+          ],
+          "hints": ["The three building blocks are named at the top of the Foundations page."],
+          "verify": {
+            "quiz": [
+              {"q": "Which three building blocks does every Databricks deployment rest on?", "options": ["Clusters, notebooks, jobs", "Account Console, Workspace, Unity Catalog", "Delta Lake, Spark, MLflow", "VPC, IAM, S3"], "answer": 1, "explain": "The account, its workspaces, and Unity Catalog governance form the foundation."},
+              {"q": "Why does the guide stress getting the foundations right first?", "options": ["They're the cheapest part", "Mistakes are costly to fix once resources are running", "They can't be changed at all", "Licensing requires it"], "answer": 1, "explain": "Restructuring accounts, workspaces, or catalogs after workloads exist is expensive."}
+            ]
+          },
+          "blueprint": {"title": "The Three Layers", "text": "Account Console (admin: workspaces, identity, billing) → Workspace (where teams build) → Unity Catalog (governance of all data & AI assets)."}
+        },
+        {
+          "id": "d1-account-console",
+          "title": "The Council Hall (Account Console)",
+          "xp": 75,
+          "intro": ["The Council Hall sits above every district. From here you create workspaces, manage people, and watch the treasury."],
+          "objectives": ["Read the Account Console sub-step", "Know what's account-level vs. workspace-level"],
+          "docs": [{"label": "Foundations (Starter Journey)", "url": "https://databricks-solutions.github.io/starter-journey/docs/01-introduction/foundations/"}],
+          "hints": ["Think about who manages identity for ALL workspaces at once."],
+          "verify": {
+            "quiz": [
+              {"q": "Where do you create new workspaces and manage billing?", "options": ["Inside a notebook", "The Account Console", "A SQL warehouse", "Catalog Explorer"], "answer": 1, "explain": "The Account Console is the central admin portal for workspaces, users, and billing."},
+              {"q": "Identity (users, groups, SSO) is best managed at which level?", "options": ["Per notebook", "Per cluster", "Account level", "Per table"], "answer": 2, "explain": "Account-level identity is shared by every workspace through identity federation."}
+            ]
+          },
+          "blueprint": {"title": "Account vs Workspace", "text": "Account = identity, workspaces, metastores, billing. Workspace = compute, code, jobs, dashboards. Manage people once, at the account."}
+        },
+        {
+          "id": "d1-workspace",
+          "title": "The Workshops (Workspace)",
+          "xp": 75,
+          "intro": ["Workshops are where the guilds actually build: notebooks, pipelines, dashboards, models. Each workshop belongs to the account."],
+          "objectives": ["Read the Workspace sub-step", "Understand what lives inside a workspace"],
+          "docs": [{"label": "Foundations (Starter Journey)", "url": "https://databricks-solutions.github.io/starter-journey/docs/01-introduction/foundations/"}],
+          "hints": ["A workspace is an environment, not a data store."],
+          "verify": {
+            "quiz": [
+              {"q": "What is a workspace?", "options": ["A cloud storage bucket", "The environment where teams build and run data & AI workloads", "A Unity Catalog schema", "A billing account"], "answer": 1, "explain": "Workspaces host compute, code, jobs, and apps. Data governance lives in Unity Catalog."},
+              {"q": "Many workspaces can share one Unity Catalog metastore in the same region.", "options": ["True", "False"], "answer": 0, "explain": "There's one metastore per region, attached to many workspaces."}
+            ]
+          },
+          "blueprint": {"title": "Workspaces", "text": "Workspaces are isolated build environments (e.g. dev/prod or per business unit). They share the same metastore within a region."}
+        },
+        {
+          "id": "d1-unity-catalog",
+          "title": "The Great Archive (Unity Catalog)",
+          "xp": 75,
+          "intro": ["Every record, every recipe, every model in Brick City is catalogued in the Great Archive. Unity Catalog decides who may read what."],
+          "objectives": ["Read the Unity Catalog sub-step", "Learn the 3-level namespace"],
+          "docs": [{"label": "Foundations (Starter Journey)", "url": "https://databricks-solutions.github.io/starter-journey/docs/01-introduction/foundations/"}],
+          "hints": ["Tables are addressed like catalog.schema.table."],
+          "verify": {
+            "quiz": [
+              {"q": "What is the Unity Catalog namespace for a table?", "options": ["database.table", "catalog.schema.table", "workspace.catalog.table", "metastore.table"], "answer": 1, "explain": "UC uses a three-level namespace: catalog.schema.object."},
+              {"q": "Unity Catalog governs…", "options": ["Only tables", "Only ML models", "All data & AI assets: tables, volumes, functions, models", "Only dashboards"], "answer": 2, "explain": "UC is the governance layer for all data and AI assets."}
+            ]
+          },
+          "blueprint": {"title": "Unity Catalog", "text": "One governance layer: catalog.schema.object, centralized grants, lineage, audit. Tables, volumes, functions, and models all live here."}
+        },
+        {
+          "id": "d1-trial",
+          "title": "Guardian Trial: The Bedrock Oath",
+          "xp": 300,
+          "trial": true,
+          "intro": ["The Bedrock Guardian blocks the road. 'Prove you understand what you stand on,' it rumbles."],
+          "objectives": ["Pass the recap quiz (4/5 or better)"],
+          "docs": [{"label": "Foundations recap", "url": "https://databricks-solutions.github.io/starter-journey/docs/01-introduction/foundations/"}],
+          "hints": ["Order matters: account → workspace → catalog."],
+          "verify": {
+            "pass_score": 4,
+            "quiz": [
+              {"q": "Which layer do you configure FIRST?", "options": ["Unity Catalog grants", "Account Console", "A dashboard", "A job"], "answer": 1, "explain": "The account comes first. Everything else hangs from it."},
+              {"q": "Who should own critical admin roles?", "options": ["One trusted person", "A group", "A service principal only", "Nobody"], "answer": 1, "explain": "Groups avoid single points of failure when people leave or change roles."},
+              {"q": "Where are notebooks and jobs created?", "options": ["Account Console", "Workspace", "Metastore", "Cloud console"], "answer": 1, "explain": "Notebooks and jobs are workspace objects."},
+              {"q": "What does Unity Catalog provide?", "options": ["Compute autoscaling", "Centralized governance, lineage, and access control", "Git integration", "Billing"], "answer": 1, "explain": "UC is the governance layer."},
+              {"q": "How many metastores per region are recommended?", "options": ["One per workspace", "One per region", "One per team", "As many as you like"], "answer": 1, "explain": "One metastore per region, shared by that region's workspaces."}
+            ]
+          },
+          "blueprint": {"title": "Bedrock Oath", "text": "Account first, groups over individuals, workspaces to build, Unity Catalog to govern."}
+        }
+      ]
+    },
+    {
+      "id": "d2",
+      "name": "Citadel of Keys",
+      "section": "2. Account and workspaces",
+      "color": "#7d5ba6",
+      "relic": {"name": "Keystone Brick", "icon": "🗝️", "desc": "Holds the arch of identity together: workspaces, people, guilds, gates."},
+      "intro": [
+        "The Citadel controls who enters Brick City and where they may go. Right now its halls are empty and its gates hang open.",
+        "We'll raise a workspace, register citizens, form guilds, appoint a council, seal the gates with SSO, and set up the treasury."
+      ],
+      "outro": "The Keystone locks into place. The Citadel's gates have guards, and the halls are full.",
+      "quests": [
+        {
+          "id": "d2-create-workspaces",
+          "title": "Raise the First Hall (Create Workspaces)",
+          "xp": 150,
+          "intro": ["A city needs halls. Deploy a workspace on your cloud, by hand or (if you're bold) with Terraform."],
+          "objectives": ["Create a workspace (AWS, Azure, or GCP)", "Attach it to a Unity Catalog metastore", "Configure a CLI profile for it"],
+          "docs": [{"label": "Create Workspaces", "url": "https://databricks-solutions.github.io/starter-journey/docs/02-account-workspaces/create-workspaces/"}],
+          "hints": ["Run `databricks auth login --host <workspace-url> --profile <name>` so the game can see your workspace."],
+          "verify": {"cli": "workspace_reachable", "agent": "Confirm the workspace exists and is attached to a metastore. If the user used Terraform, mention 'terraform' in the evidence.", "attest": true},
+          "blueprint": {"title": "Workspace deployment", "text": "Manual (Account Console) for speed, Terraform for repeatability. Always attach a UC metastore."}
+        },
+        {
+          "id": "d2-add-users",
+          "title": "Register the Citizens (Add Users)",
+          "xp": 100,
+          "intro": ["A hall without people is just stone. Add users manually or with SCIM provisioning from your identity provider."],
+          "objectives": ["Add at least one more user besides yourself", "Prefer SCIM if you have an IdP"],
+          "docs": [{"label": "Add Users", "url": "https://databricks-solutions.github.io/starter-journey/docs/02-account-workspaces/add-users/manual"}],
+          "hints": ["Add users at the account level, then assign them to the workspace."],
+          "verify": {"cli": "users_added", "attest": true},
+          "blueprint": {"title": "Users", "text": "Add at the account level (identity federation). SCIM keeps the IdP as the source of truth."}
+        },
+        {
+          "id": "d2-add-groups",
+          "title": "Form the Guilds (Add Groups)",
+          "xp": 125,
+          "intro": ["Citizens organize into guilds: engineers, analysts, scientists. Grant permissions to guilds, never to individuals."],
+          "objectives": ["Create groups for your data personas", "Add users to each group"],
+          "docs": [{"label": "Add Groups", "url": "https://databricks-solutions.github.io/starter-journey/docs/02-account-workspaces/add-groups/manual"}],
+          "hints": ["The built-in 'users' and 'admins' groups don't count. Create persona groups like data_engineers."],
+          "verify": {"cli": "persona_groups", "attest": true},
+          "blueprint": {"title": "Persona groups", "text": "Map groups to personas (engineers, analysts, scientists, admins). All grants go to groups."}
+        },
+        {
+          "id": "d2-admin-group",
+          "title": "Appoint the Council (Metastore Admin Group)",
+          "xp": 150,
+          "intro": ["One person holding the Archive keys is a disaster waiting to happen. Give metastore administration to a council."],
+          "objectives": ["Create an admin group", "Set it as the metastore admin (owner)"],
+          "docs": [{"label": "Set admin group", "url": "https://databricks-solutions.github.io/starter-journey/docs/02-account-workspaces/metastore-admins/set-admin-group"}],
+          "hints": ["Account Console → Catalog → your metastore → Metastore admin → choose a group."],
+          "verify": {"cli": "metastore_admin_group", "attest": true},
+          "blueprint": {"title": "Metastore admin", "text": "The metastore owner should be a group. People leave, groups stay."}
+        },
+        {
+          "id": "d2-sso",
+          "title": "Seal the Gates (Activate SSO)",
+          "xp": 125,
+          "intro": ["Visitors should show the city's own papers at the gate. Connect single sign-on to your identity provider."],
+          "objectives": ["Configure SSO (SAML/OIDC) in the Account Console", "Test login with a non-admin user"],
+          "docs": [{"label": "Activate SSO", "url": "https://databricks-solutions.github.io/starter-journey/docs/02-account-workspaces/activate-sso"}],
+          "hints": ["SSO is configured at the account level under Settings → Single sign-on."],
+          "verify": {"agent": "Ask the user to describe their SSO setup (IdP, protocol) and confirm a test login. With an account profile, inspect account settings read-only.", "attest": true},
+          "blueprint": {"title": "SSO", "text": "Configure once at the account, and every workspace inherits it. Test with a non-admin before enforcing."}
+        },
+        {
+          "id": "d2-cost-monitoring",
+          "title": "Open the Treasury (Cost Monitoring)",
+          "xp": 125,
+          "intro": ["A city that doesn't count its coins goes broke. Set up cost visibility: budgets, tags, and the billing system tables."],
+          "objectives": ["Create a budget or a cost dashboard", "Query system.billing.usage at least once"],
+          "docs": [{"label": "Workspace settings: Cost monitoring", "url": "https://databricks-solutions.github.io/starter-journey/docs/02-account-workspaces/workspace-settings/cost-monitoring/"}],
+          "hints": ["Try: SELECT sku_name, SUM(usage_quantity) FROM system.billing.usage GROUP BY 1"],
+          "verify": {"agent": "Confirm the user can query system.billing.usage or has a budget/cost dashboard.", "attest": true},
+          "blueprint": {"title": "Cost monitoring", "text": "system.billing.usage plus list prices gives cost. Tag compute, set budgets, and import the usage dashboard."}
+        },
+        {
+          "id": "d2-trial",
+          "title": "Guardian Trial: The Keykeeper",
+          "xp": 300,
+          "trial": true,
+          "intro": ["The Keykeeper jingles a ring of a thousand keys. 'Who gets which key, and why?'"],
+          "objectives": ["Pass the recap quiz (4/5 or better)"],
+          "docs": [{"label": "Account and workspaces", "url": "https://databricks-solutions.github.io/starter-journey/docs/02-account-workspaces/"}],
+          "hints": ["Groups, groups, groups."],
+          "verify": {
+            "pass_score": 4,
+            "quiz": [
+              {"q": "Best way to keep users in sync with your corporate directory?", "options": ["Manual CSV upload", "SCIM provisioning", "Email invitations", "Shared accounts"], "answer": 1, "explain": "SCIM keeps the IdP as the source of truth."},
+              {"q": "You should grant data permissions to…", "options": ["Individual users", "Groups", "Workspaces", "Clusters"], "answer": 1, "explain": "Group-based grants scale and survive people changes."},
+              {"q": "Why should the metastore admin be a group?", "options": ["It's faster", "It avoids a single point of failure", "It's required for SQL", "It reduces cost"], "answer": 1, "explain": "If one admin leaves, the group still holds the role."},
+              {"q": "Where is SSO configured?", "options": ["Per notebook", "Account level", "Per cluster", "In Unity Catalog grants"], "answer": 1, "explain": "SSO is an account-level setting."},
+              {"q": "Which system table shows DBU consumption?", "options": ["system.access.audit", "system.billing.usage", "system.compute.clusters", "information_schema.tables"], "answer": 1, "explain": "system.billing.usage records usage by SKU, workspace, and tags."}
+            ]
+          },
+          "blueprint": {"title": "Identity recap", "text": "Workspace → users (SCIM) → persona groups → admin group → SSO → cost visibility."}
+        }
+      ]
+    },
+    {
+      "id": "d3",
+      "name": "The Aqueducts",
+      "section": "3. Data access and ETL",
+      "color": "#2f8fb8",
+      "relic": {"name": "Flow Brick", "icon": "💧", "desc": "Data flows into the city, clean and on schedule."},
+      "intro": [
+        "The aqueducts are dry. Data sits in distant reservoirs: cloud buckets, old databases, SaaS tools.",
+        "Choose how to bring it in, build your first channel, taste the water with SQL, and set the locks to run on a schedule."
+      ],
+      "outro": "Water rushes through the channels. The Flow Brick pulses in rhythm with your pipeline.",
+      "quests": [
+        {
+          "id": "d3-storage",
+          "title": "Tap the Reservoir (Cloud Object Storage)",
+          "xp": 150,
+          "branch": "access",
+          "intro": ["If your data is in S3, ADLS, or GCS, build a governed tap: a storage credential plus an external location."],
+          "objectives": ["Create a storage credential", "Create an external location", "Read a file from it"],
+          "docs": [{"label": "Cloud object storage", "url": "https://databricks-solutions.github.io/starter-journey/docs/03-data-access-etl/cloud-object-storage/"}],
+          "hints": ["Catalog Explorer → External data → Credentials, then External locations."],
+          "verify": {"cli": "storage_connected", "attest": true},
+          "blueprint": {"title": "External locations", "text": "Storage credential (cloud identity) + external location (path) = governed access to buckets through UC."}
+        },
+        {
+          "id": "d3-connectors",
+          "title": "Divert the Rivers (Databases & SaaS)",
+          "xp": 150,
+          "branch": "access",
+          "intro": ["If your data lives in databases or SaaS apps, Lakeflow Connect managed connectors bring it in for you."],
+          "objectives": ["Create a UC connection", "Set up a managed ingestion pipeline"],
+          "docs": [{"label": "Databases and SaaS ingestion", "url": "https://databricks-solutions.github.io/starter-journey/docs/03-data-access-etl/managed-connectors/"}],
+          "hints": ["Data Ingestion → pick a connector → it creates a connection and a pipeline."],
+          "verify": {"cli": "connection_exists", "attest": true},
+          "blueprint": {"title": "Lakeflow Connect", "text": "Managed connectors ingest SaaS and databases into UC tables incrementally, with no custom code."}
+        },
+        {
+          "id": "d3-first-pipeline",
+          "title": "Dig the First Channel (First ETL Pipeline)",
+          "xp": 200,
+          "intro": ["Raw water isn't drinkable. Build a pipeline that turns raw data into clean bronze → silver → gold tables."],
+          "objectives": ["Create a Lakeflow Declarative Pipeline", "Run it successfully at least once"],
+          "docs": [{"label": "Build the first ETL pipeline", "url": "https://databricks-solutions.github.io/starter-journey/docs/03-data-access-etl/build-first-pipeline/"}],
+          "hints": ["New → ETL pipeline. Start from a sample, then run it."],
+          "verify": {"cli": "pipeline_completed", "agent": "Confirm a pipeline completed an update.", "attest": true},
+          "blueprint": {"title": "Medallion pipeline", "text": "Bronze (raw) → Silver (clean) → Gold (business). Declarative pipelines handle dependencies, retries, and quality."}
+        },
+        {
+          "id": "d3-query-explore",
+          "title": "Taste the Water (Query & Explore)",
+          "xp": 100,
+          "intro": ["Before you serve it to the city, taste it. Query your tables with a SQL warehouse."],
+          "objectives": ["Have a SQL warehouse", "Run a query on a table your pipeline produced"],
+          "docs": [{"label": "Query and explore", "url": "https://databricks-solutions.github.io/starter-journey/docs/03-data-access-etl/query-and-explore"}],
+          "hints": ["SQL Editor → pick a serverless warehouse → SELECT * FROM catalog.schema.table LIMIT 10"],
+          "verify": {"cli": "warehouse_exists", "attest": true},
+          "blueprint": {"title": "SQL warehouses", "text": "Serverless SQL warehouses start fast and scale. Use them for exploration, BI, and dashboards."}
+        },
+        {
+          "id": "d3-orchestration",
+          "title": "Set the Locks (Orchestration & Jobs)",
+          "xp": 150,
+          "intro": ["Aqueducts don't run on hope. Set a Lakeflow Job to run your pipeline on a schedule or trigger."],
+          "objectives": ["Create a job that runs your pipeline", "Give it a schedule or trigger"],
+          "docs": [{"label": "Orchestration and Jobs", "url": "https://databricks-solutions.github.io/starter-journey/docs/03-data-access-etl/orchestration/"}],
+          "hints": ["Jobs & Pipelines → Create job → add a Pipeline task → Add trigger."],
+          "verify": {"cli": "scheduled_job", "attest": true},
+          "blueprint": {"title": "Lakeflow Jobs", "text": "Jobs orchestrate tasks (pipelines, notebooks, SQL) with schedules, file-arrival or table triggers, retries, and alerts."}
+        },
+        {
+          "id": "d3-trial",
+          "title": "Guardian Trial: The Riverwarden",
+          "xp": 300,
+          "trial": true,
+          "intro": ["The Riverwarden rises from the canal. 'Where does the water come from, and how does it stay clean?'"],
+          "objectives": ["Pass the recap quiz (4/5 or better)"],
+          "docs": [{"label": "Data access and ETL", "url": "https://databricks-solutions.github.io/starter-journey/docs/03-data-access-etl/"}],
+          "hints": ["Think: credential → location → pipeline → job."],
+          "verify": {
+            "pass_score": 4,
+            "quiz": [
+              {"q": "What governs access to an S3/ADLS/GCS path in Unity Catalog?", "options": ["Cluster init script", "Storage credential + external location", "A notebook secret", "Workspace admin"], "answer": 1, "explain": "UC uses storage credentials and external locations."},
+              {"q": "Best fit for ingesting Salesforce data with minimal code?", "options": ["Custom REST notebook", "Lakeflow Connect managed connector", "CSV export", "JDBC from a laptop"], "answer": 1, "explain": "Managed connectors handle incremental ingestion."},
+              {"q": "In a medallion architecture, 'silver' is…", "options": ["Raw data", "Cleaned, conformed data", "Dashboards", "ML models"], "answer": 1, "explain": "Bronze = raw, Silver = cleaned, Gold = business aggregates."},
+              {"q": "What runs SQL queries for analysts?", "options": ["SQL warehouse", "Driver node", "Metastore", "Model serving"], "answer": 0, "explain": "SQL warehouses are the compute for SQL and BI."},
+              {"q": "How do you run a pipeline every night?", "options": ["Leave a notebook open", "A Lakeflow Job with a schedule", "Ask an analyst", "Cron on your laptop"], "answer": 1, "explain": "Jobs provide schedules, triggers, retries, and alerts."}
+            ]
+          },
+          "blueprint": {"title": "Flow recap", "text": "Connect (storage or connectors) → transform (pipeline) → explore (SQL) → automate (jobs)."}
+        }
+      ]
+    },
+    {
+      "id": "d4",
+      "name": "Catalog Vault",
+      "section": "4. Governance",
+      "color": "#3a8f5c",
+      "relic": {"name": "Seal Brick", "icon": "🔏", "desc": "Every shelf has a keeper, and every lock has a reason."},
+      "intro": [
+        "The Vault holds the city's most valuable records, and right now anyone can wander in.",
+        "Design the shelves (catalogs and schemas), assign keepers (ownership), and fit the locks (grants and ABAC)."
+      ],
+      "outro": "The Seal Brick glows green. The Vault is orderly, owned, and locked the right way.",
+      "quests": [
+        {
+          "id": "d4-groups",
+          "title": "Know the Guild Charter (Groups in Governance)",
+          "xp": 75,
+          "intro": ["Governance builds on the guilds you formed in the Citadel. Learn how group namespaces shape your permission model."],
+          "objectives": ["Read how Groups work in the governance model", "Choose a naming pattern"],
+          "docs": [{"label": "Groups", "url": "https://databricks-solutions.github.io/starter-journey/docs/04-governance/groups"}],
+          "hints": ["Consistent names, e.g. <bu>_<env>_<role>, make grants readable."],
+          "verify": {
+            "quiz": [
+              {"q": "Why use a consistent group naming pattern?", "options": ["It's required by Spark", "It makes grants predictable and auditable", "It lowers DBU cost", "It speeds up queries"], "answer": 1, "explain": "Readable names make permissions auditable at scale."},
+              {"q": "Where should governance groups ideally come from?", "options": ["Created ad hoc in each workspace", "Account-level groups synced from the IdP", "Notebook variables", "Cluster tags"], "answer": 1, "explain": "Account-level, IdP-synced groups are the single source of truth."}
+            ]
+          },
+          "blueprint": {"title": "Group namespaces", "text": "Pick one naming convention and stick to it. Use account-level groups from the IdP."}
+        },
+        {
+          "id": "d4-ownership",
+          "title": "Name the Keepers (UC Asset Ownership)",
+          "xp": 150,
+          "intro": ["Every shelf needs a keeper, and that keeper should be a guild, not a person."],
+          "objectives": ["Create a catalog", "Make a group its owner"],
+          "docs": [{"label": "UC assets ownership", "url": "https://databricks-solutions.github.io/starter-journey/docs/04-governance/uc-assets-ownership"}],
+          "hints": ["ALTER CATALOG my_catalog OWNER TO `data_admins`"],
+          "verify": {"cli": "catalog_group_owner", "attest": true},
+          "blueprint": {"title": "Ownership", "text": "Owners have full control. Assign ownership of catalogs, schemas, and tables to admin groups."}
+        },
+        {
+          "id": "d4-small-org",
+          "title": "Blueprint: Small Organization",
+          "xp": 150,
+          "branch": "pattern",
+          "intro": ["One or two data teams? Keep it simple: catalogs per environment, medallion schemas, group-based grants."],
+          "objectives": ["Create catalogs per environment (e.g. dev, prod)", "Create medallion schemas (bronze/silver/gold)"],
+          "docs": [{"label": "Small organizations", "url": "https://databricks-solutions.github.io/starter-journey/docs/04-governance/small-organizations"}],
+          "hints": ["CREATE CATALOG dev; CREATE SCHEMA dev.bronze; …"],
+          "verify": {"cli": "env_catalogs", "agent": "Confirm catalogs per environment with medallion schemas.", "attest": true},
+          "blueprint": {"title": "Small-org pattern", "text": "Catalog = environment (dev/prod). Schema = medallion layer. Grants go to groups."}
+        },
+        {
+          "id": "d4-medium-large",
+          "title": "Blueprint: Medium-Large Organization",
+          "xp": 150,
+          "branch": "pattern",
+          "intro": ["Many business units with different data boundaries? Add prefixes and isolation layers on the same building blocks."],
+          "objectives": ["Design BU-prefixed catalogs (e.g. sales_prod)", "Decide on workspace-catalog binding for isolation"],
+          "docs": [{"label": "Medium-large organizations", "url": "https://databricks-solutions.github.io/starter-journey/docs/04-governance/medium-large-organizations"}],
+          "hints": ["Workspace-catalog binding restricts which workspaces can see a catalog."],
+          "verify": {"agent": "Review the user's catalog design for BU prefixes and isolation (bindings).", "attest": true},
+          "blueprint": {"title": "Medium-large pattern", "text": "<bu>_<env> catalogs, workspace bindings for isolation, BU-scoped admin groups."}
+        },
+        {
+          "id": "d4-uc-setup",
+          "title": "Fit the Locks (Unity Catalog Setup)",
+          "xp": 150,
+          "intro": ["Shelves and keepers are ready. Now decide which guilds may enter, and what they may do."],
+          "objectives": ["Grant USE CATALOG / USE SCHEMA / SELECT to a persona group"],
+          "docs": [{"label": "Unity Catalog Setup", "url": "https://databricks-solutions.github.io/starter-journey/docs/04-governance/unity-catalog-setup"}],
+          "hints": ["GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG dev TO `data_analysts`"],
+          "verify": {"cli": "catalog_group_grants", "attest": true},
+          "blueprint": {"title": "Grants", "text": "Privileges inherit downward (catalog → schema → table). Grant to groups at the highest sensible level."}
+        },
+        {
+          "id": "d4-abac",
+          "title": "Enchanted Locks (ABAC)",
+          "xp": 150,
+          "intro": ["Some locks should open based on what's on the shelf, not which shelf it is. Tag sensitive columns and let policies do the rest."],
+          "objectives": ["Create a governed tag (e.g. pii)", "Create an ABAC policy (row filter or column mask)"],
+          "docs": [{"label": "ABAC", "url": "https://databricks-solutions.github.io/starter-journey/docs/04-governance/abac/"}],
+          "hints": ["Governed tags + a policy on a catalog or schema apply to every tagged column underneath."],
+          "verify": {"agent": "Confirm an ABAC policy exists (databricks policies list-policies catalog <name>) or review the user's setup.", "attest": true},
+          "blueprint": {"title": "ABAC", "text": "Tag data (pii, region). Write policies once at catalog or schema level. Masks and filters apply automatically."}
+        },
+        {
+          "id": "d4-trial",
+          "title": "Guardian Trial: The Vault Sphinx",
+          "xp": 300,
+          "trial": true,
+          "intro": ["The Sphinx folds its stone wings. 'Answer my riddles of keys and keepers.'"],
+          "objectives": ["Pass the recap quiz (4/5 or better)"],
+          "docs": [{"label": "Governance", "url": "https://databricks-solutions.github.io/starter-journey/docs/04-governance/"}],
+          "hints": ["Privileges flow downward."],
+          "verify": {
+            "pass_score": 4,
+            "quiz": [
+              {"q": "To query a table, a user needs…", "options": ["SELECT only", "USE CATALOG + USE SCHEMA + SELECT", "MODIFY", "Workspace admin"], "answer": 1, "explain": "You need USE on the parents and SELECT on the table."},
+              {"q": "Who should own a production catalog?", "options": ["Its creator", "An admin group", "A random analyst", "No one"], "answer": 1, "explain": "Group ownership avoids orphaned assets."},
+              {"q": "In the small-org pattern, catalogs usually represent…", "options": ["Users", "Environments", "Tables", "Clusters"], "answer": 1, "explain": "Catalog per environment, schema per medallion layer."},
+              {"q": "What limits which workspaces can access a catalog?", "options": ["Workspace-catalog binding", "Cluster policy", "Notebook ACL", "SQL alert"], "answer": 0, "explain": "Bindings isolate catalogs to specific workspaces."},
+              {"q": "ABAC policies are driven by…", "options": ["Table names", "Governed tags on data", "Cluster size", "Job schedules"], "answer": 1, "explain": "ABAC uses tags and attributes, not individual objects."}
+            ]
+          },
+          "blueprint": {"title": "Vault recap", "text": "Groups → ownership → catalog pattern → grants → ABAC."}
+        }
+      ]
+    },
+    {
+      "id": "d5",
+      "name": "Oracle Library",
+      "section": "5. Genie Ontology",
+      "color": "#b8456b",
+      "relic": {"name": "Oracle Brick", "icon": "🔮", "desc": "The city speaks one language of metrics, and anyone can ask it questions."},
+      "intro": [
+        "The Baker's Guild runs the Bakehouse franchise, and every shop counts 'sales' differently. Arguments break out at every council meeting.",
+        "In the Oracle Library we give data meaning: metadata, one governed metric, a dashboard, and an Oracle (Genie) anyone can ask."
+      ],
+      "outro": "The Oracle Brick whispers answers in plain English. The Baker's Guild finally agrees on a number.",
+      "quests": [
+        {
+          "id": "d5-metadata",
+          "title": "Label the Scrolls (Metadata Generation)",
+          "xp": 100,
+          "intro": ["An unlabeled scroll is useless. Add table and column descriptions. AI-generated comments make this fast."],
+          "objectives": ["Generate or write descriptions for your gold tables and columns"],
+          "docs": [{"label": "Metadata Generation", "url": "https://databricks-solutions.github.io/starter-journey/docs/05-genie-ontology/metadata-generation"}],
+          "hints": ["Catalog Explorer → table → 'AI generate' on the description."],
+          "verify": {"agent": "Check (read-only) that at least one table has a comment and column comments, e.g. via `databricks tables get <full_name>`.", "attest": true},
+          "blueprint": {"title": "Metadata", "text": "Good descriptions power search, Genie accuracy, and trust. Generate them with AI, then review."}
+        },
+        {
+          "id": "d5-metric-views",
+          "title": "One True Measure (Metric Views)",
+          "xp": 200,
+          "intro": ["Define franchise_sales_metrics once, so every dashboard, query, and Oracle returns the same number."],
+          "objectives": ["Create a metric view (e.g. franchise_sales_metrics on Bakehouse data)"],
+          "docs": [{"label": "Metric Views", "url": "https://databricks-solutions.github.io/starter-journey/docs/05-genie-ontology/metric-views"}],
+          "hints": ["CREATE VIEW … WITH METRICS LANGUAGE YAML AS $$ … $$"],
+          "verify": {"agent": "Find a table whose table_type is METRIC_VIEW (e.g. `databricks tables list <catalog> <schema> -o json`).", "attest": true},
+          "blueprint": {"title": "Metric views", "text": "Governed measures and dimensions in YAML. One definition reused by SQL, dashboards, and Genie."}
+        },
+        {
+          "id": "d5-dashboards",
+          "title": "The Guild Notice Board (Dashboards)",
+          "xp": 150,
+          "intro": ["Post the Bakehouse Franchise Performance dashboard in the square, built on your metric view."],
+          "objectives": ["Create an AI/BI dashboard", "Publish it"],
+          "docs": [{"label": "Dashboards", "url": "https://databricks-solutions.github.io/starter-journey/docs/05-genie-ontology/dashboards"}],
+          "hints": ["Dashboards → Create → add the metric view as a dataset → Publish."],
+          "verify": {"cli": "dashboard_exists", "attest": true},
+          "blueprint": {"title": "AI/BI dashboards", "text": "Build on governed metrics, then publish with embedded or viewer credentials."}
+        },
+        {
+          "id": "d5-genie",
+          "title": "Wake the Oracle (Genie Agents)",
+          "xp": 200,
+          "intro": ["Let any baker ask 'which franchise sold the most croissants last week?' in plain words. Create the Bakehouse Sales Assistant."],
+          "objectives": ["Create a Genie agent (space) on your tables or metric view", "Ask it a question"],
+          "docs": [{"label": "Genie Agents", "url": "https://databricks-solutions.github.io/starter-journey/docs/05-genie-ontology/genie-agents"}],
+          "hints": ["Genie → New → add tables + instructions + sample questions."],
+          "verify": {"cli": "genie_space", "attest": true},
+          "blueprint": {"title": "Genie", "text": "Curated tables, instructions, and example SQL give business users trustworthy natural-language answers."}
+        },
+        {
+          "id": "d5-domains",
+          "title": "Map the Stacks (Domains & Pages)",
+          "xp": 150,
+          "intro": ["Build the routing tree of domains, subdomains, and pages so Genie One knows which Oracle to ask."],
+          "objectives": ["Create a domain/subdomain structure", "Publish it and test both routes in Genie One"],
+          "docs": [{"label": "Domains, subdomains, and pages", "url": "https://databricks-solutions.github.io/starter-journey/docs/05-genie-ontology/domains-subdomains-pages"}],
+          "hints": ["Test one question per route to confirm routing."],
+          "verify": {"agent": "Ask the user to describe their domain tree and a routed question that worked.", "attest": true},
+          "blueprint": {"title": "Domains", "text": "Domains route questions to the right curated agents and pages."}
+        },
+        {
+          "id": "d5-trial",
+          "title": "Guardian Trial: The Librarian",
+          "xp": 300,
+          "trial": true,
+          "intro": ["The Librarian peers over impossibly thick glasses. 'What does sales mean, and who decides?'"],
+          "objectives": ["Pass the recap quiz (4/5 or better)"],
+          "docs": [{"label": "Genie Ontology", "url": "https://databricks-solutions.github.io/starter-journey/docs/05-genie-ontology/"}],
+          "hints": ["Define once, use everywhere."],
+          "verify": {
+            "pass_score": 4,
+            "quiz": [
+              {"q": "Main benefit of a metric view?", "options": ["Faster clusters", "One governed definition of a metric reused everywhere", "Cheaper storage", "Automatic ML"], "answer": 1, "explain": "Metric views give consistent numbers across tools."},
+              {"q": "What most improves Genie answer quality?", "options": ["Bigger warehouse", "Good metadata, instructions, and example queries", "More dashboards", "More users"], "answer": 1, "explain": "Context drives accuracy."},
+              {"q": "Dashboards should be built on…", "options": ["Raw bronze tables", "Governed gold tables / metric views", "CSV uploads", "Notebook outputs"], "answer": 1, "explain": "Build on curated, governed data."},
+              {"q": "Who is Genie primarily for?", "options": ["Platform admins", "Business users asking questions in natural language", "Spark developers", "Network engineers"], "answer": 1, "explain": "Genie gives business users self-service answers."},
+              {"q": "Domains in Genie One help…", "options": ["Route questions to the right agents/pages", "Reduce DBUs", "Manage SSO", "Schedule jobs"], "answer": 0, "explain": "The routing tree directs questions."}
+            ]
+          },
+          "blueprint": {"title": "Oracle recap", "text": "Metadata → metric views → dashboards → Genie → domains."}
+        }
+      ]
+    },
+    {
+      "id": "d6",
+      "name": "Alchemist's Forge",
+      "section": "6. Data science",
+      "color": "#d4a72c",
+      "relic": {"name": "Insight Brick", "icon": "⚗️", "desc": "The city can predict tomorrow, and govern how it does."},
+      "intro": [
+        "The Forge's alchemists predict demand so no bakery runs out of bread by noon.",
+        "Prepare governed features, forge and register a model, then run predictions at scale."
+      ],
+      "outro": "The Insight Brick shimmers gold. The forecasts are in: more croissants on Saturdays.",
+      "quests": [
+        {
+          "id": "d6-save-model",
+          "title": "Forge the First Model (Save to Unity Catalog)",
+          "xp": 200,
+          "intro": ["Train a model, or bring one from a Volume or Hugging Face, and register it in Unity Catalog so it's governed like data."],
+          "objectives": ["Register a model in UC (catalog.schema.model)", "Set an alias like 'challenger'"],
+          "docs": [{"label": "Save a Model to Unity Catalog", "url": "https://databricks-solutions.github.io/starter-journey/docs/06-data-science/save-model-to-unity-catalog"}],
+          "hints": ["mlflow.set_registry_uri('databricks-uc'), then log_model(..., registered_model_name='cat.sch.model')."],
+          "verify": {"cli": "registered_model", "attest": true},
+          "blueprint": {"title": "Models in UC", "text": "Models get catalog.schema.model names, versions, aliases (champion/challenger), lineage, and grants."}
+        },
+        {
+          "id": "d6-batch-inference",
+          "title": "Cast the Forecast (Batch Inference)",
+          "xp": 200,
+          "intro": ["Score data with your challenger model: pandas for small batches, Spark for the whole city."],
+          "objectives": ["Load the model by alias", "Score a table and write predictions to UC"],
+          "docs": [{"label": "Batch Inference", "url": "https://databricks-solutions.github.io/starter-journey/docs/06-data-science/batch-inference"}],
+          "hints": ["mlflow.pyfunc.spark_udf(spark, 'models:/cat.sch.model@challenger')"],
+          "verify": {"agent": "Confirm a predictions table exists, or that a batch scoring job/notebook ran.", "attest": true},
+          "blueprint": {"title": "Batch inference", "text": "spark_udf for scale, pandas for small runs. Write results to UC tables and track them with MLflow."}
+        },
+        {
+          "id": "d6-feature-tables",
+          "title": "Refine the Ore (Datasets as Feature Tables)",
+          "xp": 150,
+          "intro": ["Raw ore must be refined. Explore governed feature tables and online serving with the Feature Store demo."],
+          "objectives": ["Install the Feature Store and Online Inference demo", "Explore a feature table with a primary key"],
+          "docs": [{"label": "Datasets as Feature Tables", "url": "https://databricks-solutions.github.io/starter-journey/docs/06-data-science/prepare-datasets"}],
+          "hints": ["Any UC Delta table with a primary key constraint can be a feature table."],
+          "verify": {"agent": "Confirm a UC table with a primary key used as a feature table exists, or that the demo was installed.", "attest": true},
+          "blueprint": {"title": "Feature tables", "text": "UC tables with primary keys serve as feature tables. They're reused for training and online lookup, with lineage to models."}
+        },
+        {
+          "id": "d6-trial",
+          "title": "Guardian Trial: The Alchemist",
+          "xp": 300,
+          "trial": true,
+          "intro": ["The Alchemist swirls a glowing flask. 'A prediction you can't govern is just a guess.'"],
+          "objectives": ["Pass the recap quiz (4/5 or better)"],
+          "docs": [{"label": "Data science", "url": "https://databricks-solutions.github.io/starter-journey/docs/06-data-science/"}],
+          "hints": ["Aliases beat version numbers."],
+          "verify": {
+            "pass_score": 4,
+            "quiz": [
+              {"q": "Registering models in UC gives you…", "options": ["Free GPUs", "Governance, lineage, and grants like data", "Automatic accuracy", "Nothing"], "answer": 1, "explain": "Models become governed UC assets."},
+              {"q": "Best way to reference 'the model to test' in code?", "options": ["Hard-coded version 7", "An alias like @challenger", "Latest file on disk", "Email the data scientist"], "answer": 1, "explain": "Aliases decouple code from versions."},
+              {"q": "Scoring 500M rows: use…", "options": ["pandas on the driver", "Spark (spark_udf)", "Excel", "A dashboard"], "answer": 1, "explain": "Spark scales batch inference."},
+              {"q": "A feature table in UC needs…", "options": ["A primary key", "A dashboard", "A Genie space", "A cluster policy"], "answer": 0, "explain": "Primary keys enable feature lookups."},
+              {"q": "Where should predictions be written?", "options": ["Local CSV", "A governed UC table", "Notebook output only", "Slack"], "answer": 1, "explain": "Keep predictions governed and queryable."}
+            ]
+          },
+          "blueprint": {"title": "Forge recap", "text": "Features → model in UC → alias → batch inference → governed predictions."}
+        }
+      ]
+    },
+    {
+      "id": "d7",
+      "name": "Clockwork Tower",
+      "section": "7. Operations and CI/CD",
+      "color": "#5c6f82",
+      "relic": {"name": "Gear Brick", "icon": "⚙️", "desc": "The city builds and deploys itself, the same way every time."},
+      "intro": [
+        "Everything you've built by hand, the Tower can rebuild by itself, reliably and reviewably, from version control.",
+        "Infrastructure lives in Terraform, projects live in Declarative Automation Bundles, and CI/CD turns the gears."
+      ],
+      "outro": "The Gear Brick clicks into the Tower's heart. Ticks echo across the city as deployments run on their own.",
+      "quests": [
+        {
+          "id": "d7-terraform-vs-dabs",
+          "title": "Two Gears (Terraform vs. DABs)",
+          "xp": 75,
+          "intro": ["Two gears, two jobs. Terraform shapes what's outside the workspace. Bundles ship what's inside."],
+          "objectives": ["Read the Operations overview", "Know which tool owns which resource"],
+          "docs": [{"label": "Operations and CI/CD", "url": "https://databricks-solutions.github.io/starter-journey/docs/07-operations/"}],
+          "hints": ["Workspaces and metastores vs. jobs and pipelines."],
+          "verify": {
+            "quiz": [
+              {"q": "Creating workspaces and metastores is best done with…", "options": ["DABs", "Terraform", "Notebooks", "Dashboards"], "answer": 1, "explain": "Terraform manages infrastructure outside the workspace."},
+              {"q": "Deploying jobs, pipelines, and dashboards for a project is best done with…", "options": ["Declarative Automation Bundles (DABs)", "Terraform only", "Manual clicks", "SCIM"], "answer": 0, "explain": "Bundles package and deploy in-workspace projects."}
+            ]
+          },
+          "blueprint": {"title": "Terraform vs DABs", "text": "Terraform: account, workspaces, metastores, networking. DABs: jobs, pipelines, dashboards, apps per project."}
+        },
+        {
+          "id": "d7-version-control",
+          "title": "The Ledger of Changes (Version Control)",
+          "xp": 125,
+          "intro": ["Every change in the Tower is written in the Ledger. Put your project in Git."],
+          "objectives": ["Connect a Git provider", "Create a Git folder in the workspace"],
+          "docs": [{"label": "Operations and CI/CD", "url": "https://databricks-solutions.github.io/starter-journey/docs/07-operations/"}],
+          "hints": ["Workspace → Create → Git folder."],
+          "verify": {"cli": "git_folder", "attest": true},
+          "blueprint": {"title": "Git folders", "text": "Git folders sync workspace code with your Git provider: branches, commits, pull requests."}
+        },
+        {
+          "id": "d7-deploy-dabs",
+          "title": "Wind the Mechanism (Deploy with DABs)",
+          "xp": 200,
+          "intro": ["Describe your pipeline and job in databricks.yml, then let the bundle deploy them."],
+          "objectives": ["databricks bundle init", "databricks bundle deploy -t dev"],
+          "docs": [{"label": "Operations and CI/CD", "url": "https://databricks-solutions.github.io/starter-journey/docs/07-operations/"}],
+          "hints": ["Bundle-deployed jobs show deployment metadata (kind: BUNDLE)."],
+          "verify": {"cli": "bundle_deployed", "attest": true},
+          "blueprint": {"title": "Bundles", "text": "databricks.yml + targets (dev/prod). `bundle validate`, `deploy`, `run`. The same code is promoted across environments."}
+        },
+        {
+          "id": "d7-cicd",
+          "title": "Perpetual Motion (CI/CD)",
+          "xp": 200,
+          "intro": ["The final gear: every merge to main deploys automatically, with a service principal and no human hands."],
+          "objectives": ["Create a CI workflow (e.g. GitHub Actions) running `bundle validate` and `bundle deploy`", "Authenticate as a service principal"],
+          "docs": [{"label": "Operations and CI/CD", "url": "https://databricks-solutions.github.io/starter-journey/docs/07-operations/"}],
+          "hints": ["Use OIDC/workload identity federation for the service principal instead of long-lived secrets."],
+          "verify": {"agent": "Ask the user to share their CI workflow file or a successful run. Confirm it validates and deploys a bundle as a service principal.", "attest": true},
+          "blueprint": {"title": "CI/CD", "text": "PR → bundle validate; merge → bundle deploy -t prod as a service principal (workload identity federation)."}
+        },
+        {
+          "id": "d7-trial",
+          "title": "Guardian Trial: The Clockmaker",
+          "xp": 300,
+          "trial": true,
+          "intro": ["The Clockmaker taps a pocket watch. 'Can your city rebuild itself if you vanish tomorrow?'"],
+          "objectives": ["Pass the recap quiz (4/5 or better)"],
+          "docs": [{"label": "Operations and CI/CD", "url": "https://databricks-solutions.github.io/starter-journey/docs/07-operations/"}],
+          "hints": ["Who deploys in prod? Not you."],
+          "verify": {
+            "pass_score": 4,
+            "quiz": [
+              {"q": "Who should deploy to production?", "options": ["The developer's personal account", "A service principal via CI/CD", "Any admin manually", "Nobody"], "answer": 1, "explain": "Automated, non-human identities deploy to prod."},
+              {"q": "Which file defines a bundle?", "options": ["main.tf", "databricks.yml", "pom.xml", "Dockerfile"], "answer": 1, "explain": "databricks.yml is the bundle definition."},
+              {"q": "Bundle targets let you…", "options": ["Deploy the same project to dev/staging/prod with overrides", "Change cluster colors", "Enable SSO", "Create metastores"], "answer": 0, "explain": "Targets parameterize environments."},
+              {"q": "What runs on a pull request?", "options": ["bundle validate (and tests)", "Delete prod", "Nothing", "Manual review only"], "answer": 0, "explain": "Validate early, deploy on merge."},
+              {"q": "Terraform is best for…", "options": ["Notebook code", "Workspaces, networking, metastores", "Dashboards' SQL", "Model training"], "answer": 1, "explain": "Infrastructure outside the workspace."}
+            ]
+          },
+          "blueprint": {"title": "Tower recap", "text": "Terraform (infra) + Git + DABs (projects) + CI/CD (service principal) = a city that builds itself."}
+        }
+      ]
+    }
+  ]
+}
