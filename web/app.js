@@ -6,6 +6,7 @@ let S = null;          // game state view from the server
 let openDistrict = null;
 let openQuest = null;
 const quizDraft = {};  // qid -> [selected option index]
+const pasteDraft = {}; // qid -> {command key: pasted text}
 const quizResult = {}; // qid -> last server result
 let lastResult = {};   // qid -> last validate/attest result
 let lastHint = {};     // qid -> hint text
@@ -14,7 +15,8 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const POS = { d1: [215, 565], d2: [130, 340], d3: [265, 130], d4: [500, 70], d5: [735, 130], d6: [870, 340], d7: [785, 565] };
 const CORE = [500, 360];
-const TIER_LABEL = { verified: "✔ verified", mentor: "✔ mentor-verified", quiz: "✔ quiz", attested: "◐ self-attested", dev: "✔ dev-pass" };
+const TIER_LABEL = { verified: "✔ verified", evidence: "✔ terminal evidence", mentor: "✔ mentor-verified", quiz: "✔ quiz",
+  attested: "◐ self-attested", dev: "✔ dev-pass" };
 
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -33,6 +35,8 @@ function md(text) {
   return h.replace(/\n/g, "<br>");
 }
 
+const isApp = () => S && S.platform === "app";
+const needsProfile = () => !S.demo && !isApp() && !S.profile.workspace;
 const district = (id) => J.districts.find((d) => d.id === id);
 const dstate = (id) => S.districts.find((d) => d.id === id);
 const quest = (qid) => { for (const d of J.districts) for (const q of d.quests) if (q.id === qid) return [d, q]; return [null, null]; };
@@ -52,11 +56,20 @@ async function boot() {
   [J, S] = await Promise.all([api("/api/journey"), api("/api/state")]);
   $("#demo-ribbon").hidden = !S.demo;
   if (S.demo) { document.title = "[DEMO] " + document.title; document.body.classList.add("demo"); }
+  if (S.demo_available) {  // the demo runs next to the real game; one button switches between them
+    $("#mode-toggle").hidden = false;
+    $("#mode-toggle").innerHTML = demoSwitchHTML("topbar");
+    wireDemoSwitch($("#mode-toggle"));
+  }
+  if (isApp()) {
+    $("#chat-terminal").hidden = true;  // no local terminal session to continue in an app
+    $("#player").textContent = S.player || "";
+  }
   render();
   renderChatLog();
   connectEvents();
   if (!S.seen_intro) showPrologue();
-  else if (!S.demo && !S.profile.workspace) toast("⚙️ Pick a workspace profile in Settings so quests can be verified.");
+  else if (needsProfile()) toast("⚙️ Pick a workspace profile in Settings so quests can be verified.");
 }
 
 function connectEvents() {
@@ -64,6 +77,7 @@ function connectEvents() {
   es.onmessage = async (m) => {
     const ev = JSON.parse(m.data);
     if (ev.type === "state") { S = await api("/api/state"); render(); return; }
+    if (ev.type === "restart") { location.reload(); return; }  // game restarted (maybe from another tab)
     if (ev.type === "xp") toast(`⭐ ${ev.text}`);
     else if (ev.type === "achievement") toast(`${ev.text}<div class="small muted">${esc(ev.desc)}</div>`);
     else if (ev.type === "rank_up") showRankUp(ev.rank);
@@ -217,10 +231,13 @@ function renderQuest(qid) {
     if (q.hint_count) h += `<button class="ghost" data-act="hint">💡 Hint (${qs.hints_used}/${q.hint_count})</button>`;
     h += `<button class="ghost" data-act="ask">💬 Ask Mason</button></div>`;
     if (done && done.tier === "attested") h += `<div class="small muted" style="margin-top:6px">Verify for real to polish this relic and earn the remaining XP.</div>`;
-    if (v.cli && !S.demo && !S.profile.workspace) h += `<div class="small muted" style="margin-top:6px">⚙️ Set a workspace profile in Settings to enable verification.</div>`;
+    if (v.cli && needsProfile()) h += `<div class="small muted" style="margin-top:6px">⚙️ Set a workspace profile in Settings to enable verification.</div>`;
+    if (v.cli && isApp() && q.evidence_commands) h += renderPaste(qid, q, res);
   }
   if (res) {
-    h += `<div class="result ${res.ok ? "ok" : "bad"}">${res.ok ? "✅" : "✖"} ${esc(res.message || (res.ok ? `+${res.xp} XP` : "Not yet."))}
+    const cls = res.ok ? "ok" : res.unavailable ? "warn" : "bad", icon = res.ok ? "✅" : res.unavailable ? "⚠️" : "✖";
+    h += `<div class="result ${cls}">${icon} ${esc(res.message || (res.ok ? `+${res.xp} XP` : "Not yet."))}
+      ${res.unavailable ? `<div class="small">Not counted as a failed attempt. Prove it from your terminal below, or 🧔 ask Mason.</div>` : ""}
       ${res.evidence && res.evidence.length ? `<div class="evidence">${esc([].concat(res.evidence).join("\n"))}</div>` : ""}</div>`;
   }
   h += `</div>`;
@@ -239,6 +256,12 @@ function renderQuest(qid) {
     (quizDraft[qid] ||= [])[+r.dataset.i] = +r.value;
   }));
   card.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => questAction(qid, b.dataset.act, b)));
+  card.querySelectorAll("textarea[data-paste]").forEach((t) => t.addEventListener("input", () => {
+    (pasteDraft[qid] ||= {})[t.dataset.paste] = t.value;
+  }));
+  card.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "✓ copied"; } catch { b.textContent = "copy failed"; }
+  }));
   card.querySelectorAll("[data-dev]").forEach((b) => b.addEventListener("click", async () => {
     b.disabled = true;
     const r = await api(`/api/dev/${b.dataset.dev}`, { quest: qid, evidence: !!b.dataset.ev });
@@ -249,6 +272,20 @@ function renderQuest(qid) {
 }
 
 const stillOnQuest = () => !$("#modal").hidden && $("#modal-card").dataset.kind === "quest";
+
+// App mode: run the check's read-only commands on your own machine and paste the outputs.
+// The server applies the quest's own rule to them (tier "terminal evidence", full XP).
+function renderPaste(qid, q, res) {
+  const draft = pasteDraft[qid] || {};
+  const open = res && res.unavailable ? "open" : "";
+  return `<details class="paste" ${open}><summary>📋 Prove it from your terminal</summary>
+    <p class="small muted">Some checks can't run inside the app. Run these read-only commands on your own machine
+    (any profile that points at this workspace) and paste each output. The game applies the same rule as the automatic check.</p>
+    ${q.evidence_commands.map((c) => `<div class="paste-cmd"><code>${esc(c.command)}</code>
+      <button class="icon" data-copy="${esc(c.command)}">📋 copy</button>
+      <textarea data-paste="${esc(c.key)}" rows="3" placeholder="Paste the JSON output of '${esc(c.key)}' here">${esc(draft[c.key] || "")}</textarea></div>`).join("")}
+    <button class="gold" data-act="evidence">Submit terminal evidence</button></details>`;
+}
 
 function renderQuiz(qid, q, v) {
   const draft = quizDraft[qid] || [], rr = quizResult[qid];
@@ -274,6 +311,7 @@ async function questAction(qid, act, btn) {
     quizResult[qid] = r;
   } else if (act === "validate") r = await api(`/api/quest/${qid}/validate`, {});
   else if (act === "attest") r = await api(`/api/quest/${qid}/attest`, {});
+  else if (act === "evidence") r = await api(`/api/quest/${qid}/evidence`, { outputs: pasteDraft[qid] || {} });
   else if (act === "hint") { r = await api(`/api/quest/${qid}/hint`, {}); lastHint[qid] = r.hint; r = null; }
   if (r) lastResult[qid] = r;
   S = await api("/api/state"); render(); if (stillOnQuest()) renderQuest(qid);
@@ -293,7 +331,7 @@ function showPrologue() {
     <p class="muted small">Each district follows one section of the Databricks Starter Journey. Complete quests in your real workspace;
     Mason (a Claude agent) can help and verify. Verified work earns full XP and polished relics.</p>
     <div class="verify-actions"><button class="gold" id="start">Begin in the Bedrock Quarter →</button>
-    ${S.demo ? "" : `<button id="start-settings">⚙️ Choose workspace profile</button>`}</div>`, "story");
+    ${S.demo || isApp() ? "" : `<button id="start-settings">⚙️ Choose workspace profile</button>`}</div>`, "story");
   const go = async () => { await api("/api/intro_seen", {}); closeModal(); };
   $("#start").onclick = async () => { await go(); openDistrict = "d1"; renderDistrict("d1"); };
   if ($("#start-settings")) $("#start-settings").onclick = async () => { await go(); showSettings(); };
@@ -361,8 +399,78 @@ async function showVault(tab = "relics") {
   document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => showVault(b.dataset.tab));
 }
 
+// Real game <-> demo. The choice is a cookie, so every request (including the live-events stream)
+// carries it; the server keeps a separate save for each.
+function switchMode(mode) {
+  document.cookie = `brick_city_mode=${mode}; path=/; max-age=31536000; SameSite=Lax`;
+  location.reload();
+}
+
+// The demo on/off switch (top bar and Settings). On = demo game, Off = real game.
+function demoSwitchHTML(where) {
+  return `<label class="switch ${where}">
+    <input type="checkbox" role="switch" class="demo-switch" ${S.demo ? "checked" : ""} aria-label="Demo mode">
+    <span class="track"><span class="knob"></span></span>
+    <span class="switch-label">Demo mode ${S.demo ? "On" : "Off"}</span></label>`;
+}
+
+function wireDemoSwitch(root) {
+  root.querySelectorAll(".demo-switch").forEach((cb) => cb.addEventListener("change", () => {
+    root.querySelectorAll(".switch-label").forEach((l) => { l.textContent = `Demo mode ${cb.checked ? "On" : "Off"}`; });
+    cb.disabled = true;
+    switchMode(cb.checked ? "demo" : "live");
+  }));
+}
+
+const modeHTML = () => !S.demo_available ? "" : `<div class="mode-zone"><b>🎭 Demo</b>
+  <p class="small muted">${S.demo
+    ? "You're playing the <b>demo</b>: sample data instead of real checks, dev controls on, and a separate save. Your real game is untouched."
+    : "Try the game with sample data and dev controls, on a separate save. Your real progress stays as it is."}</p>
+  ${demoSwitchHTML("settings")}</div>`;
+
+function wireMode() {
+  if ($(".mode-zone")) wireDemoSwitch($(".mode-zone"));
+}
+
+// Restarting is available in every mode and erases progress, so it sits behind a confirmation.
+const RESTART_HTML = `<div class="danger-zone"><b>🔄 Restart the game</b>
+  <p class="small muted">Start Brick City over from the prologue. This erases your XP, quests, relics, achievements,
+  hints, and Mason's conversation <b>in the game you're playing now</b>. Your settings are kept.</p>
+  <button id="restart" class="danger">Restart game…</button></div>`;
+
+function wireRestart() {
+  $("#restart").onclick = () => {
+    const btn = $("#restart");
+    if (btn.dataset.armed !== "1") {  // first click: ask for confirmation in place
+      btn.dataset.armed = "1";
+      btn.textContent = `Yes, erase my progress (${S.xp} XP, ${S.relics_found}/7 relics)`;
+      return;
+    }
+    btn.disabled = true;
+    api("/api/restart", { confirm: true }).then((r) => {
+      if (!r.ok) { btn.disabled = false; return toast(esc(r.message), "bad"); }
+      location.reload();  // fresh start: shows the prologue
+    });
+  };
+}
+
+const MASON_LABEL = { "claude-cli": "Claude Code CLI ✔", "served-model": "Claude, served by your Databricks workspace ✔",
+  scripted: "no AI model connected (scripted hints)" };
+
 async function showSettings() {
   const r = await api("/api/profiles");
+  if (isApp()) {
+    showModal(`<h2>⚙️ Settings</h2>
+      ${S.demo ? `<p class="result ok">Demo mode: verification uses built-in fixtures.</p>` : ""}
+      <p>Signed in as <b>${esc(S.player)}</b>.</p>
+      <p class="muted small">You're playing in the Databricks App. Checks run <b>read-only</b> as you, in this workspace,
+      so they see exactly what you can see. No profile needed. Your progress is saved for you automatically.</p>
+      <p class="small muted">Mason: ${MASON_LABEL[r.mason] || r.mason}</p>
+      <div class="verify-actions"><button id="p-cancel">Close</button></div>${modeHTML()}${RESTART_HTML}`, "settings");
+    $("#p-cancel").onclick = closeModal;
+    wireRestart(); wireMode();
+    return;
+  }
   const opts = (sel, acct) => `<option value="">(none)</option>` + r.profiles.filter((p) => p.account === acct || !acct)
     .map((p) => `<option ${p.name === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
   showModal(`<h2>⚙️ Settings</h2>
@@ -370,9 +478,10 @@ async function showSettings() {
     <p class="muted small">Profiles come from <code>~/.databrickscfg</code>. Only names are read. Checks run <b>read-only</b> Databricks CLI commands with the profile you choose.</p>
     <label>Workspace profile<br><select id="p-ws">${opts(S.profile.workspace, false)}</select></label><br><br>
     <label>Account profile (optional)<br><select id="p-acct">${opts(S.profile.account, true)}</select></label>
-    <p class="small muted">Mason: ${r.mason ? "Claude CLI detected ✔" : "Claude CLI not found. Scripted fallback in use."}</p>
-    <div class="verify-actions"><button class="gold" id="p-save">Save</button><button id="p-cancel">Cancel</button></div>`, "settings");
+    <p class="small muted">Mason: ${MASON_LABEL[r.mason] || r.mason}</p>
+    <div class="verify-actions"><button class="gold" id="p-save">Save</button><button id="p-cancel">Cancel</button></div>${modeHTML()}${RESTART_HTML}`, "settings");
   $("#p-cancel").onclick = closeModal;
+  wireRestart(); wireMode();
   $("#p-save").onclick = async () => {
     const res = await api("/api/profile", { workspace: $("#p-ws").value, account: $("#p-acct").value });
     if (!res.ok) return toast(esc(res.message), "bad");
@@ -419,6 +528,18 @@ function addMsg(cls, html) {
   return el;
 }
 
+// Grow the input with its content (up to the CSS max-height), and shrink back after sending.
+function fitChatInput() {
+  const t = $("#chat-input");
+  t.style.height = "auto";
+  t.style.height = t.scrollHeight + 2 + "px";
+}
+$("#chat-input").addEventListener("input", fitChatInput);
+
+$("#chat-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#chat-form").requestSubmit(); }
+});
+
 $("#chat-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("#chat-input").value.trim();
@@ -430,6 +551,7 @@ async function sendChat(text, qid) {
   if (chatBusy) return toast("Mason is still answering…");
   chatBusy = true;
   $("#chat-input").value = "";
+  fitChatInput();
   addMsg("user", esc(text));
   const bubble = addMsg("mason", "<i class='muted'>Mason is thinking…</i>");
   $("#chat-status").textContent = "thinking…";

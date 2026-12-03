@@ -1,0 +1,79 @@
+# Deploys Brick City as a Databricks App:
+# It creates a `brick_city` schema and a saves volume in the catalog you pass.
+#   databricks bundle validate --profile <p> --var catalog=<c> --var model_endpoint=<e>
+#   databricks bundle deploy   --profile <p> --var ...
+#   databricks bundle run brick_city --profile <p> --var ...
+bundle:
+  name: brick-city
+
+variables:
+  catalog:
+    description: Existing catalog where the bundle creates the brick_city schema (you need CREATE SCHEMA on it).
+  model_endpoint:
+    description: Claude serving endpoint that powers Mason (see `databricks serving-endpoints list`).
+
+sync:
+  exclude:
+    - save/**
+    - .isaac/**
+
+resources:
+  schemas:
+    brick_city_schema:
+      catalog_name: ${var.catalog}
+      name: brick_city
+      comment: Brick City game data.
+
+  volumes:
+    brick_city_saves:
+      catalog_name: ${var.catalog}
+      # Referencing the schema resource makes the bundle create it first.
+      schema_name: ${resources.schemas.brick_city_schema.name}
+      name: brick_city_saves
+      comment: Brick City player saves (one JSON file per player).
+
+  apps:
+    brick_city:
+      name: brick-city
+      description: "Brick City: a gamified Databricks Starter Journey, with Mason the mentor."
+      source_code_path: .
+      resources:
+        - name: saves-volume
+          description: Where each player's progress is saved.
+          uc_securable:
+            securable_full_name: ${var.catalog}.${resources.schemas.brick_city_schema.name}.${resources.volumes.brick_city_saves.name}
+            securable_type: VOLUME
+            permission: WRITE_VOLUME
+        - name: mason-model
+          description: The Claude model behind Mason.
+          serving_endpoint:
+            name: ${var.model_endpoint}
+            permission: CAN_QUERY
+      # What the app may do *as the signed-in player* (on-behalf-of user). Quest checks run with these.
+      # Checks whose API isn't covered fall back to "Ask Mason / self-attest" in the app.
+      # Valid names: https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth
+      # (iam.current-user:read / iam.access-control:read are defaults and can't be listed.
+      #  Jobs, pipelines, SCIM users/groups and dashboards have no scope yet.)
+      # EXPERIMENT: every scope the docs list as requestable, to see which checks start working.
+      # Several of these allow writes; the game itself only sends read-only GETs. Trim back afterwards.
+      # (`unity-catalog` was tried and rejected: "not a valid scope".)
+      user_api_scopes:
+        - catalog.catalogs
+        - catalog.schemas
+        - catalog.tables
+        - catalog.connections
+        - workspace.workspace
+        - sql
+        - genie
+        - files
+        - model-serving
+        - vector-search
+        - ai-functions
+        - ai-gateway
+        - apps
+        - postgres
+        - sandbox
+
+targets:
+  dev:
+    default: true

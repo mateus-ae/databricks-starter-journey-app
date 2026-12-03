@@ -12,7 +12,9 @@ import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOKEN_FILE = os.path.join(HERE, "save", ".agent-token")
+SAVE_DIR = os.path.join(HERE, "save")
+# Each running server writes its own token file (port + secret). Live and demo can run at once.
+TOKEN_FILES = [os.path.join(SAVE_DIR, ".agent-token-live"), os.path.join(SAVE_DIR, ".agent-token-demo")]
 PROTOCOL = "2025-06-18"
 
 TOOLS = [
@@ -44,20 +46,49 @@ TOOLS = [
 ]
 
 
+def _read(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _alive(port):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state/text", timeout=2):
+            return True
+    except Exception:
+        return False
+
+
 def _conn():
-    info = {}
-    if os.path.exists(TOKEN_FILE):
-        with open(TOKEN_FILE) as f:
-            info = json.load(f)
-    url = os.environ.get("BRICK_CITY_URL") or f"http://127.0.0.1:{info.get('port', 8765)}"
-    return url, info.get("token", "")
+    """Which game server to talk to:
+    1. BRICK_CITY_TOKEN_FILE (set by the server for its own headless Mason): exactly that server.
+    2. BRICK_CITY_URL, optionally with BRICK_CITY_TOKEN.
+    3. Otherwise the first reachable server: live, then demo."""
+    pinned = os.environ.get("BRICK_CITY_TOKEN_FILE")
+    if pinned:
+        info = _read(pinned) or {}
+        return f"http://127.0.0.1:{info.get('port', 8765)}", info.get("token", "")
+    if os.environ.get("BRICK_CITY_URL"):
+        return os.environ["BRICK_CITY_URL"], os.environ.get("BRICK_CITY_TOKEN", "")
+    for path in TOKEN_FILES:
+        info = _read(path)
+        if info and _alive(info.get("port")):
+            return f"http://127.0.0.1:{info['port']}", info.get("token", "")
+    return "http://127.0.0.1:8765", ""
 
 
 def _http(method, path, body=None):
     url, token = _conn()
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url + path, data=data, method=method,
-                                 headers={"Content-Type": "application/json", "X-Brick-Agent": token})
+    headers = {"Content-Type": "application/json", "X-Brick-Agent": token}
+    # Real game or demo? The chat's Mason is pinned to one; a terminal session follows whichever the
+    # player last used in the browser (the server tracks that when no mode is sent).
+    if os.environ.get("BRICK_CITY_GAME_MODE"):
+        headers["X-Brick-Mode"] = os.environ["BRICK_CITY_GAME_MODE"]
+    req = urllib.request.Request(url + path, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return json.loads(r.read())

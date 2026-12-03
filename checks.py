@@ -1,14 +1,25 @@
-"""Read-only Databricks CLI checks used to verify quests.
+"""Read-only Databricks checks used to verify quests.
 
-Each check is a function `fn(run) -> Result`. `run(args)` executes
-`databricks <args> -o json --profile <p>` (or, in demo mode, returns a canned
-fixture) and returns parsed JSON. Checks never mutate the workspace.
+Each check is a function `fn(run) -> Result`. `run(args)` takes a CLI-style
+command like ["users", "list"] and returns parsed JSON. Where that JSON comes
+from depends on the runner:
+
+- cli_runner:  local mode. Runs `databricks <args> -o json --profile <p>`.
+- rest_runner: Databricks App mode. Calls the equivalent read-only REST GET
+               (see REST_COMMANDS) with the signed-in user's token.
+- demo_runner: demo mode. Returns canned fixtures.
+
+The CLI and REST list responses use the same field names, so the check logic is
+shared. Checks never mutate the workspace.
 """
 import json
 import re
 import shutil
 import subprocess
+import urllib.parse
 from dataclasses import dataclass, field
+
+import dbx
 
 BUILTIN_GROUPS = {"users", "admins", "account users"}
 SYSTEM_CATALOGS = {"system", "samples", "hive_metastore", "__databricks_internal"}
@@ -19,7 +30,12 @@ READ_ONLY_VERBS = {"list", "get", "me", "current", "summary", "list-pipelines", 
 
 
 class CheckError(Exception):
-    pass
+    """A check couldn't get its data. `unavailable=True` means it couldn't *run* at all (e.g. the
+    Databricks App's token lacks a scope), which is different from "the requirement isn't met"."""
+
+    def __init__(self, message, unavailable=False):
+        super().__init__(message)
+        self.unavailable = unavailable
 
 
 @dataclass
@@ -28,6 +44,7 @@ class Result:
     message: str
     facts: dict = field(default_factory=dict)
     evidence: list = field(default_factory=list)
+    unavailable: bool = False  # the check couldn't run here; don't treat it as a failure
 
 
 def _as_list(data, *keys):
@@ -43,7 +60,7 @@ def _as_list(data, *keys):
 
 # --------------------------------------------------------------------------- runners
 
-def real_runner(profile, log):
+def cli_runner(profile, log):
     exe = shutil.which("databricks")
 
     def run(args):
@@ -88,15 +105,140 @@ def demo_runner(check_name, fail, log):
     return run
 
 
-def run_check(name, profile=None, demo=False, fail=False):
+# --------------------------------------------------------------------------- pasted terminal evidence
+# In a Databricks App some checks can't run (missing scopes). The player can run the same read-only
+# commands on their own machine and paste the outputs; the check's rule is then applied to them.
+
+# Extra arguments the player's command needs so its output has what the rule reads.
+# (`groups list` omits members unless asked; verified against real CLI output.)
+_CMD_SUFFIX = {"grants get": " catalog <catalog-name>", "groups list": " --attributes displayName,members"}
+IDENTITY_KEY = "current-user me"  # always requested, to tie the evidence to the signed-in player
+
+
+def evidence_commands(name):
+    """The commands a check relies on (taken from its fixture keys), as the player should run them."""
+    if name not in CHECKS:
+        return []
+    keys = list(CHECKS[name]["fixture"])
+    if IDENTITY_KEY not in keys:
+        keys.insert(0, IDENTITY_KEY)
+    return [{"key": k, "command": f"databricks {k}{_CMD_SUFFIX.get(k, '')} -o json --profile <your-profile>"}
+            for k in keys]
+
+
+def parse_pasted(text):
+    """Parse pasted CLI JSON output, tolerating text before it (e.g. the command line itself)."""
+    text = (text or "").strip()
+    if not text:
+        raise CheckError("Nothing pasted.")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    starts = [i for i in (text.find("{"), text.find("[")) if i >= 0]
+    if starts:
+        try:
+            return json.JSONDecoder().raw_decode(text[min(starts):])[0]
+        except json.JSONDecodeError:
+            pass
+    raise CheckError("That doesn't look like JSON output. Did you include `-o json`?")
+
+
+def pasted_runner(parsed, log):
+    """Serves the player's pasted outputs to a check, keyed like the demo fixtures."""
+    def run(args):
+        key = " ".join(args[:2])
+        if key.startswith("grants get"):
+            key = "grants get"
+        if key not in parsed:
+            raise CheckError(f"Missing output of `databricks {key}{_CMD_SUFFIX.get(key, '')} -o json`.")
+        log.append(f"pasted: databricks {key}{_CMD_SUFFIX.get(key, '')} -o json")
+        return parsed[key]
+
+    return run
+
+
+# CLI command (first two words) -> read-only REST GET. `{0}` is the third CLI word (e.g. a catalog name).
+# Only these may be called in app mode: it doubles as the allowlist for Mason's databricks_read tool.
+REST_COMMANDS = {
+    "current-user me": "/api/2.0/preview/scim/v2/Me",
+    "metastores current": "/api/2.1/unity-catalog/current-metastore-assignment",
+    "metastores summary": "/api/2.1/unity-catalog/metastore_summary",
+    "users list": "/api/2.0/preview/scim/v2/Users",
+    "groups list": "/api/2.0/preview/scim/v2/Groups",
+    "external-locations list": "/api/2.1/unity-catalog/external-locations",
+    "storage-credentials list": "/api/2.1/unity-catalog/storage-credentials",
+    "connections list": "/api/2.1/unity-catalog/connections",
+    "pipelines list-pipelines": "/api/2.0/pipelines",
+    "warehouses list": "/api/2.0/sql/warehouses",
+    "jobs list": "/api/2.2/jobs/list",
+    "catalogs list": "/api/2.1/unity-catalog/catalogs",
+    "schemas list": "/api/2.1/unity-catalog/schemas?catalog_name={0}",
+    "grants get": "/api/2.1/unity-catalog/permissions/{0}/{1}",
+    "lakeview list": "/api/2.0/lakeview/dashboards",
+    "genie list-spaces": "/api/2.0/genie/spaces",
+    "registered-models list": "/api/2.1/unity-catalog/models",
+    "repos list": "/api/2.0/repos",
+}
+
+
+def rest_path(args):
+    """Translate CLI-style args to (path, query). Raises CheckError if not allowed."""
+    key = " ".join(args[:2])
+    if key not in REST_COMMANDS:
+        raise CheckError(f"Not an allowed read-only command: {' '.join(args)}")
+    tpl = REST_COMMANDS[key]
+    pos, flags, rest = [], {}, list(args[2:])
+    while rest:
+        a = rest.pop(0)
+        if a.startswith("--"):
+            flags[a[2:]] = rest.pop(0) if rest else ""
+        else:
+            pos.append(a)
+    if tpl.count("{") > len(pos):
+        raise CheckError(f"`{key}` needs more arguments")
+    tpl = tpl.format(*[urllib.parse.quote(p, safe="") for p in pos])
+    path, _, qs = tpl.partition("?")
+    query = dict(urllib.parse.parse_qsl(qs))
+    if "attributes" in flags:
+        query["attributes"] = flags["attributes"]
+    return path, query
+
+
+def rest_runner(user_token, log):
+    def run(args):
+        if not user_token:
+            raise CheckError("No user token from the Databricks App. User authorization may be off for this app.")
+        path, query = rest_path(args)
+        try:
+            data = dbx.get_all(path, user_token, query=query)
+        except dbx.DbxError as e:
+            if e.status in (401, 403):
+                log.append(f"GET {path} (as you): refused, the app lacks the scope")
+                raise CheckError(f"This check isn't available in the app yet ({e}). Ask Mason or self-attest.",
+                                 unavailable=True)
+            raise CheckError(f"`databricks {' '.join(args)}` failed: {e}")
+        log.append(f"GET {path} (as you)")
+        return data
+
+    return run
+
+
+def run_check(name, runner=None, demo=False, fail=False):
+    """`runner` is a factory: runner(log) -> run(args). Demo mode ignores it."""
     if name not in CHECKS:
         return Result(False, f"Unknown check '{name}'")
     log = []
-    run = demo_runner(name, fail, log) if demo else real_runner(profile, log)
+    if demo:
+        run = demo_runner(name, fail, log)
+    elif runner is None:
+        return Result(False, "Checks aren't configured. Pick a workspace profile in Settings.")
+    else:
+        run = runner(log)
     try:
         res = CHECKS[name]["fn"](run)
     except CheckError as e:
-        res = Result(False, str(e))
+        res = Result(False, str(e), unavailable=e.unavailable)
     except Exception as e:  # defensive: a malformed CLI payload shouldn't crash the server
         res = Result(False, f"Check crashed: {e!r}")
     res.evidence = log + res.evidence
@@ -126,12 +268,24 @@ def _custom_catalogs(run):
 
 # --------------------------------------------------------------------------- checks
 
+def _metastore_id(run):
+    """The attached metastore's id. Prefer the metastore API; if it's out of reach (a Databricks
+    App can't get the `unity-catalog` scope), every catalog record also carries its metastore_id."""
+    try:
+        return (run(["metastores", "current"]) or {}).get("metastore_id")
+    except CheckError as e:
+        if not e.unavailable:
+            raise
+    cats = _as_list(run(["catalogs", "list"]), "catalogs")
+    return next((c["metastore_id"] for c in cats if c.get("metastore_id")), None)
+
+
 def workspace_reachable(run):
     me = run(["current-user", "me"]) or {}
-    ms = run(["metastores", "current"]) or {}
-    if not ms.get("metastore_id"):
+    ms_id = _metastore_id(run)
+    if not ms_id:
         return Result(False, "Workspace reachable, but no Unity Catalog metastore is attached.")
-    return Result(True, f"Signed in as {me.get('userName', '?')}. Metastore {ms.get('metastore_id')[:8]}… attached.",
+    return Result(True, f"Signed in as {me.get('userName', '?')}. Metastore {ms_id[:8]}… attached.",
                   {"user": me.get("userName")})
 
 

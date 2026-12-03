@@ -11,7 +11,7 @@
   <div id="demo-ribbon" hidden>DEMO</div>
 
   <header id="topbar">
-    <div class="brand">🧱 <b>Brick City</b> <span class="sub">Restore the Lakehouse</span></div>
+    <div class="brand">🧱 <b>Brick City</b> <span class="sub">Restore the Lakehouse</span><div class="sub" id="player"></div></div>
     <div class="rank">
       <div class="rank-name" id="rank-name">Apprentice Bricklayer</div>
       <div class="xpbar"><div id="xp-fill"></div></div>
@@ -19,6 +19,7 @@
     </div>
     <div class="relic-slots" id="relic-slots" title="Brick Relics"></div>
     <nav>
+      <div id="mode-toggle" hidden title="Switch between the real game and the demo"></div>
       <button id="btn-vault" title="Relics, achievements, blueprints">🏛️ Vault</button>
       <button id="btn-settings" title="Workspace profile">⚙️</button>
       <button id="btn-chat" class="primary" title="Talk to Mason">🧔 Mason</button>
@@ -41,8 +42,9 @@
     </div>
     <div id="chat-log"></div>
     <form id="chat-form">
-      <input id="chat-input" placeholder="Ask Mason for help, or to verify a quest…" autocomplete="off">
+      <textarea id="chat-input" rows="2" placeholder="Ask Mason, or paste command output…"></textarea>
       <button class="primary">Send</button>
+      <div class="chat-hint">Enter to send · Shift+Enter for a new line</div>
     </form>
   </aside>
 

@@ -1,0 +1,16 @@
+# How Databricks Apps starts Brick City. Locally this file is ignored.
+command: ["python", "server.py"]
+
+env:
+  - name: BRICK_CITY_MODE
+    value: "app"
+  # "1": players can also switch to a demo (sample data + dev controls, separate save) with a toggle.
+  # "0": only the real game.
+  - name: BRICK_CITY_DEMO
+    value: "1"
+  # Per-player saves (app resource "saves-volume", defined in databricks.yml).
+  - name: BRICK_CITY_VOLUME
+    valueFrom: saves-volume
+  # The Claude model that powers Mason (app resource "mason-model").
+  - name: SERVING_ENDPOINT_NAME
+    valueFrom: mason-model

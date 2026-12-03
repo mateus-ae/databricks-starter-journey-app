@@ -6,16 +6,20 @@ engine checks them.
 """
 import copy
 import json
-import os
 import threading
 import time
 
 import checks
 
+
+def load_journey(path):
+    with open(path) as f:
+        return json.load(f)
+
 SOLO_BONUS = 0.2
 PERFECT_QUIZ_BONUS = 0.1
 ATTEST_MULT = 0.5
-POLISHED_TIERS = {"verified", "mentor", "quiz", "dev"}
+POLISHED_TIERS = {"verified", "evidence", "mentor", "quiz", "dev"}  # "evidence" = pasted terminal output
 
 
 def default_state(demo):
@@ -41,11 +45,15 @@ def default_state(demo):
 
 
 class Game:
-    def __init__(self, journey_path, save_path, demo=False):
-        with open(journey_path) as f:
-            self.journey = json.load(f)
-        self.save_path = save_path
+    """One player's game. `journey` is the shared content dict; `store` is where this
+    player's state is saved (a FileStore locally, a VolumeStore in a Databricks App)."""
+
+    def __init__(self, journey, store, demo=False, platform="local", player=None):
+        self.journey = journey  # read-only, shared between players
+        self.store = store
         self.demo = demo
+        self.platform = platform  # "local" or "app"; only changes what Mason is told
+        self.player = player      # the signed-in email in an app (used to bind pasted evidence)
         self.lock = threading.RLock()
         self.listeners = []
         self.quests = {}
@@ -58,21 +66,15 @@ class Game:
 
     # ------------------------------------------------------------------ persistence
     def _load(self):
-        if os.path.exists(self.save_path):
-            with open(self.save_path) as f:
-                s = json.load(f)
-            base = default_state(self.demo)
+        s = self.store.load()
+        base = default_state(self.demo)
+        if s:
             base.update(s)
             base["demo"] = self.demo
-            return base
-        return default_state(self.demo)
+        return base
 
     def save(self):
-        os.makedirs(os.path.dirname(self.save_path), exist_ok=True)
-        tmp = self.save_path + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(self.state, f, indent=2)
-        os.replace(tmp, self.save_path)
+        self.store.save(self.state)
 
     def emit(self, event):
         event.setdefault("at", time.time())
@@ -157,6 +159,9 @@ class Game:
                     item.pop("answer", None)
                     item.pop("explain", None)
                 q["hint_count"] = len(q.pop("hints", []))
+                cli = q.get("verify", {}).get("cli")
+                if cli:
+                    q["evidence_commands"] = checks.evidence_commands(cli)
         return j
 
     def view(self):
@@ -199,7 +204,8 @@ class Game:
         """Compact text summary, used as context for Mason."""
         v = self.view()
         lines = [f"Mode: {'DEMO' if self.demo else 'LIVE'}. Rank: {v['rank']} ({v['xp']} XP). Relics: {v['relics_found']}/7.",
-                 f"Workspace profile: {v['profile']['workspace'] or 'not set'}."]
+                 (f"Platform: Databricks App. Checks run as the signed-in player in this workspace; there is no CLI profile."
+                  if self.platform == "app" else f"Workspace profile: {v['profile']['workspace'] or 'not set'}.")]
         for d, dv in zip(self.journey["districts"], v["districts"]):
             if dv["status"] == "locked":
                 continue
@@ -340,7 +346,10 @@ class Game:
             r["score"] = score
             return r
 
-    def validate_cli(self, qid, fail=False):
+    def validate_cli(self, qid, runner=None, fail=False):
+        """Run the quest's automatic check. `runner` (from the server) decides how Databricks is
+        reached: the CLI with the player's profile locally, or REST with the user's token in an app.
+        Demo mode ignores it and uses fixtures."""
         with self.lock:
             err = self._require_available(qid)
             if err:
@@ -348,9 +357,12 @@ class Game:
             name = self.quests[qid].get("verify", {}).get("cli")
             if not name:
                 return {"ok": False, "message": "This quest has no automatic check. Ask Mason to verify it."}
-            profile = self.state["profile"]["workspace"]
-        res = checks.run_check(name, profile=profile, demo=self.demo, fail=fail)  # outside lock: may be slow
+        res = checks.run_check(name, runner=runner, demo=self.demo, fail=fail)  # outside lock: may be slow
         with self.lock:
+            if not res.ok and res.unavailable:
+                # The check couldn't run here (e.g. a scope the Databricks App can't get). That's not
+                # the player's fault, so it isn't counted as a failed attempt.
+                return {"ok": False, "unavailable": True, "message": res.message, "evidence": res.evidence}
             if not res.ok:
                 return self._fail(qid, res.message, res.evidence)
             r = self._award(qid, "verified", evidence={"check": name, "commands": res.evidence, "result": res.message},
@@ -358,8 +370,44 @@ class Game:
             r["message"] = res.message
             return r
 
-    def submit_verdict(self, qid, passed, evidence, facts=None):
-        """Called by Mason (via MCP). Requires evidence; re-runs the deterministic check if one exists."""
+    def submit_pasted(self, qid, outputs):
+        """The player ran the quest's commands on their own machine and pasted the outputs
+        ({command key: text}). The quest's own rule decides, exactly as with a live check."""
+        with self.lock:
+            err = self._require_available(qid)
+            if err:
+                return err
+            name = self.quests[qid].get("verify", {}).get("cli")
+            if not name:
+                return {"ok": False, "message": "This quest has no automatic rule. Paste the output to Mason in the chat instead."}
+        parsed = {}
+        try:
+            for key, text in (outputs or {}).items():
+                if str(text).strip():
+                    parsed[key] = checks.parse_pasted(text)
+        except checks.CheckError as e:
+            return {"ok": False, "message": f"{key}: {e}"}
+        # Tie the evidence to the signed-in player: the pasted identity must be theirs.
+        me = parsed.get(checks.IDENTITY_KEY)
+        if not isinstance(me, dict) or not me.get("userName"):
+            return {"ok": False, "message": "Also paste the output of `databricks current-user me -o json`."}
+        if self.player and me["userName"].lower() != self.player.lower():
+            return {"ok": False, "message": f"That output is for {me['userName']}, but you're signed in as {self.player}."}
+        res = checks.run_check(name, runner=lambda log: checks.pasted_runner(parsed, log))
+        with self.lock:
+            if not res.ok:
+                if "Missing output" in res.message:
+                    return {"ok": False, "message": res.message}  # incomplete paste, not a failed attempt
+                return self._fail(qid, res.message, res.evidence)
+            r = self._award(qid, "evidence", evidence={"check": name, "commands": res.evidence, "result": res.message,
+                                                       "source": f"pasted from {me['userName']}'s terminal"},
+                            facts=res.facts)
+            r["message"] = res.message
+            return r
+
+    def submit_verdict(self, qid, passed, evidence, facts=None, runner=None):
+        """Called by Mason (MCP locally, in-process in an app). Requires evidence; re-runs the
+        deterministic check if one exists."""
         with self.lock:
             err = self._require_available(qid)
             if err:
@@ -372,14 +420,20 @@ class Game:
             if not evidence or len(str(evidence).strip()) < 20:
                 return {"ok": False, "message": "Rejected: a verdict needs concrete evidence (the commands run and an output excerpt)."}
             cli = v.get("cli")
-            profile = self.state["profile"]["workspace"]
+        recheck = None
         if cli and not self.demo:
-            res = checks.run_check(cli, profile=profile)
-            if not res.ok:
+            res = checks.run_check(cli, runner=runner)
+            if not res.ok and not res.unavailable:
+                # The server's own check ran and says the requirement isn't met: overrule Mason.
                 with self.lock:
                     return self._fail(qid, f"Mason's verdict was overruled by the server check: {res.message}", res.evidence)
+            # If the check couldn't run here, Mason's evidence stands on its own (recorded as such).
+            recheck = "passed" if res.ok else f"unavailable: {res.message}"
         with self.lock:
-            return self._award(qid, "mentor", evidence={"mentor": evidence}, facts=facts)
+            ev = {"mentor": evidence}
+            if recheck:
+                ev["server_recheck"] = recheck
+            return self._award(qid, "mentor", evidence=ev, facts=facts)
 
     def attest(self, qid):
         with self.lock:
@@ -431,6 +485,17 @@ class Game:
             self.state["profile"] = {"workspace": workspace or None, "account": account or None}
             self.save()
             self.emit({"type": "state"})
+            return {"ok": True}
+
+    def restart(self):
+        """Start the game over: wipes progress, achievements, hints, and Mason's conversation.
+        Keeps settings (the chosen profile). Available in every mode, not just demo."""
+        with self.lock:
+            profile = self.state.get("profile") or default_state(self.demo)["profile"]
+            self.state = default_state(self.demo)
+            self.state["profile"] = profile
+            self.save()
+            self.emit({"type": "restart"})  # other open tabs reload
             return {"ok": True}
 
     def set_flag(self, key, value):
